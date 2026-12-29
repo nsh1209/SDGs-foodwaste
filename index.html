@@ -84,39 +84,6 @@
       color: rgba(255, 255, 255, 0.9);
     }
 
-    /* External API Bar (only visible outside Google Apps Script) */
-    .api-bar {
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
-    }
-
-    .api-bar-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      cursor: pointer;
-    }
-
-    .api-bar-title {
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: #1e293b;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .api-bar-body {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid #e5e7eb;
-    }
-
     /* Tabs */
     .tabs {
       display: grid;
@@ -785,31 +752,6 @@
       <p>카메라 촬영·사진 업로드로 음식물 종류(일반쓰레기 구분)와 예상 무게를 분석하고 시트에 기록합니다.</p>
     </header>
 
-    <!-- External HTTPS Mode API Connection Panel (Hidden inside Apps Script) -->
-    <div id="externalApiBar" class="api-bar hidden">
-      <div class="api-bar-head" onclick="toggleExternalApiBody()">
-        <div class="api-bar-title">
-          <span>외부 실행 모드 (실시간 카메라 지원)</span>
-          <span id="apiStatusBadge" class="badge badge-unknown" style="font-size:0.72rem; padding:2px 8px;">미연결</span>
-        </div>
-        <span id="apiToggleLabel" style="font-size:0.8rem; color:#6b7280; font-weight:600;">설정 열기 ▾</span>
-      </div>
-      <div id="externalApiBody" class="api-bar-body">
-        <div class="form-group">
-          <label for="apiUrlInput">Google Apps Script 웹앱 URL (`.../exec`)</label>
-          <input type="url" id="apiUrlInput" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" />
-        </div>
-        <div class="form-group">
-          <label for="apiTokenInput">액세스 토큰 (스크립트 속성에 APP_ACCESS_TOKEN을 넣은 경우만 입력)</label>
-          <input type="password" id="apiTokenInput" class="form-control" placeholder="미설정 시 비워두세요" />
-        </div>
-        <div class="btn-row" style="margin-bottom:0;">
-          <button type="button" class="btn btn-primary" style="flex:1; width:auto;" onclick="saveAndTestExternalApi()">저장 및 연결 테스트</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="clearExternalApi()">초기화</button>
-        </div>
-      </div>
-    </div>
-
     <!-- Tabs -->
     <nav class="tabs" role="tablist">
       <button type="button" class="tab-btn active" id="tabBtnAnalyze" onclick="switchTab('analyze')">📷 카메라 분석</button>
@@ -832,8 +774,8 @@
           <div id="cameraDiagDesc"></div>
           <ul id="cameraDiagList" class="diag-list"></ul>
           <div id="gasExternalTip" class="diag-tip-box hidden">
-            <strong>실시간 웹캠 화면을 꼭 쓰고 싶다면?</strong><br />
-            이 <code>Index.html</code> 파일을 PC/외부 HTTPS(GitHub Pages, Netlify Drop, <code>http://localhost</code> 등)에서 단독으로 열고 상단의 <strong>Apps Script 웹앱 URL</strong>만 입력하면 Google Apps Script의 <code>iframe</code> 제한 없이 실시간 카메라가 바로 켜집니다.
+            <strong>실시간 웹캠 화면을 쓰고 싶다면?</strong><br />
+            Apps Script 내부 주소 대신 배포된 GitHub Pages 주소로 접속하면 <code>iframe</code> 제한 없이 실시간 카메라가 바로 켜집니다.
           </div>
           <div id="cameraDiagRaw" class="diag-raw hidden"></div>
         </div>
@@ -1009,10 +951,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const STORAGE_KEYS = {
-      API_URL: 'foodWasteGasApiUrl',
-      API_TOKEN: 'foodWasteGasApiToken'
-    };
+    // 고정된 Google Apps Script 백엔드 주소 (다른 사용자가 화면에서 변경 불가)
+    const FIXED_API_URL = 'https://script.google.com/a/macros/g.cnees.kr/s/AKfycbzBuZwCiHAc8TZvmYLcehSK2geDhrBvuPES9-osS1Ne5MYlP5Kvd9WP5qvzv4KBnQ/exec';
 
     const state = {
       stream: null,
@@ -1021,8 +961,7 @@
       lastResult: null,
       pendingDeleteId: null,
       pendingDeleteTimer: null,
-      toastTimer: null,
-      apiBodyOpen: true
+      toastTimer: null
     };
 
     const MAX_IMAGE_DIM = 1024;
@@ -1030,26 +969,6 @@
 
     function isGasEnvironment() {
       return typeof google !== 'undefined' && Boolean(google.script && google.script.run);
-    }
-
-    function safeStorageGet(key) {
-      try {
-        return localStorage.getItem(key) || '';
-      } catch (e) {
-        return '';
-      }
-    }
-
-    function safeStorageSet(key, value) {
-      try {
-        if (value) {
-          localStorage.setItem(key, value);
-        } else {
-          localStorage.removeItem(key);
-        }
-      } catch (e) {
-        // Ignore storage errors inside restricted contexts
-      }
     }
 
     function escapeHtml(value) {
@@ -1087,7 +1006,7 @@
       }, 3200);
     }
 
-    /* ==================== Backend Adapter (GAS + External HTTPS) ==================== */
+    /* ==================== Backend Adapter (Fixed URL) ==================== */
     function callBackend(action, payload) {
       return new Promise(function (resolve, reject) {
         if (isGasEnvironment()) {
@@ -1109,18 +1028,11 @@
           return;
         }
 
-        const apiUrl = safeStorageGet(STORAGE_KEYS.API_URL).trim();
-        if (!apiUrl) {
-          reject(new Error('상단 [외부 실행 모드] 설정에 Apps Script 웹앱 URL(.../exec)을 먼저 입력하고 저장해 주세요.'));
-          return;
-        }
-
-        fetch(apiUrl, {
+        fetch(FIXED_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: action,
-            token: safeStorageGet(STORAGE_KEYS.API_TOKEN).trim(),
             payload: payload || {}
           })
         })
@@ -1132,7 +1044,7 @@
             try {
               json = JSON.parse(text);
             } catch (e) {
-              throw new Error('서버 응답이 JSON 형식이 아닙니다. Apps Script 배포 시 [액세스 권한: 모든 사용자]로 새 배포했는지 확인해 주세요.');
+              throw new Error('서버 응답이 올바르지 않습니다. Apps Script 배포 시 [액세스 권한: 모든 사용자]로 설정되었는지 확인해 주세요.');
             }
             if (!json.ok) {
               throw new Error(json.error || '서버 처리 중 오류가 발생했습니다.');
@@ -1141,52 +1053,6 @@
           })
           .catch(reject);
       });
-    }
-
-    function setApiStatusBadge(text, cls) {
-      const badge = document.getElementById('apiStatusBadge');
-      badge.textContent = text;
-      badge.className = 'badge ' + cls;
-    }
-
-    function toggleExternalApiBody(forceOpen) {
-      state.apiBodyOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.apiBodyOpen;
-      document.getElementById('externalApiBody').classList.toggle('hidden', !state.apiBodyOpen);
-      document.getElementById('apiToggleLabel').textContent = state.apiBodyOpen ? '접기 ▴' : '설정 열기 ▾';
-    }
-
-    function saveAndTestExternalApi() {
-      const url = document.getElementById('apiUrlInput').value.trim();
-      const token = document.getElementById('apiTokenInput').value.trim();
-
-      if (!url || url.indexOf('https://script.google.com/') !== 0) {
-        showToast('올바른 Google Apps Script 웹앱 URL(https://script.google.com/.../exec)을 입력해 주세요.', 'error');
-        return;
-      }
-
-      safeStorageSet(STORAGE_KEYS.API_URL, url);
-      safeStorageSet(STORAGE_KEYS.API_TOKEN, token);
-      setApiStatusBadge('연결 확인 중...', 'badge-mixed');
-
-      callBackend('ping', {})
-        .then(function () {
-          setApiStatusBadge('연결됨', 'badge-food');
-          showToast('Apps Script 백엔드 연결에 성공했습니다!', 'success');
-          toggleExternalApiBody(false);
-        })
-        .catch(function (err) {
-          setApiStatusBadge('연결 실패', 'badge-general');
-          showToast(err && err.message ? err.message : '연결 테스트에 실패했습니다.', 'error');
-        });
-    }
-
-    function clearExternalApi() {
-      safeStorageSet(STORAGE_KEYS.API_URL, '');
-      safeStorageSet(STORAGE_KEYS.API_TOKEN, '');
-      document.getElementById('apiUrlInput').value = '';
-      document.getElementById('apiTokenInput').value = '';
-      setApiStatusBadge('미연결', 'badge-unknown');
-      showToast('저장된 연결 정보가 초기화되었습니다.', '');
     }
 
     /* ==================== Camera Policy & Diagnostics ==================== */
@@ -1301,7 +1167,6 @@
         } catch (err) {
           lastError = err;
           const name = err && err.name ? err.name : '';
-          // 권한 차단/보안 오류는 제약 조건을 낮춰도 해결되지 않으므로 즉시 종료
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
             throw err;
           }
@@ -1319,7 +1184,7 @@
           title: '보안 연결(HTTPS)이 필요합니다',
           description: '브라우저는 보안상 HTTPS 주소 또는 localhost에서만 실시간 카메라를 허용합니다.',
           items: [
-            '현재 주소를 https:// 환경(GitHub Pages, Netlify 등) 또는 http://localhost로 열어 주세요.',
+            '배포된 https:// 주소로 접속해 주세요.',
             '당장 테스트하려면 [기본 카메라 촬영] 또는 [파일 불러오기]를 이용해 주세요.'
           ],
           rawError: 'InsecureContext (' + location.protocol + ')'
@@ -1377,9 +1242,9 @@
             showCameraDiag({
               level: 'warning',
               title: '구글 앱스 스크립트 iframe 정책으로 실시간 카메라가 차단됨',
-              description: '브라우저에서 카메라를 허용해도 Google Apps Script 웹앱의 내부 보안 iframe에는 카메라 위임(allow="camera") 설정이 없어 실시간 영상이 막힙니다.',
+              description: 'Google Apps Script 웹앱의 내부 보안 iframe에는 카메라 위임(allow="camera") 설정이 없어 실시간 영상이 막힙니다.',
               items: [
-                '모바일에서는 [기본 카메라 촬영] 버튼을 누르면 권한 차단 없이 휴대폰 카메라가 바로 실행됩니다.',
+                '모바일에서는 [기본 카메라 촬영] 버튼을 누르면 휴대폰 카메라가 바로 실행됩니다.',
                 'PC에서는 [파일 불러오기], 사진 드래그 앤 드롭, 또는 클립보드 붙여넣기(Ctrl+V)를 사용하세요.'
               ],
               showExternalTip: true,
@@ -1848,24 +1713,18 @@
 
     /* ==================== Init ==================== */
     document.addEventListener('DOMContentLoaded', function () {
+      // 이전에 브라우저에 저장된 구 URL/토큰 잔여 데이터 정리
+      try {
+        localStorage.removeItem('foodWasteGasApiUrl');
+        localStorage.removeItem('foodWasteGasApiToken');
+      } catch (e) {
+        // Ignore storage errors inside restricted contexts
+      }
+
       setupDragAndPaste();
 
-      if (!isGasEnvironment()) {
-        // 외부 HTTPS 단독 실행 모드: API 설정 패널 표시
-        document.getElementById('externalApiBar').classList.remove('hidden');
-        const savedUrl = safeStorageGet(STORAGE_KEYS.API_URL);
-        const savedToken = safeStorageGet(STORAGE_KEYS.API_TOKEN);
-        document.getElementById('apiUrlInput').value = savedUrl;
-        document.getElementById('apiTokenInput').value = savedToken;
-
-        if (savedUrl) {
-          setApiStatusBadge('저장됨', 'badge-food');
-          toggleExternalApiBody(false);
-        } else {
-          toggleExternalApiBody(true);
-        }
-      } else {
-        // Apps Script 내부 iframe 환경에서 카메라 정책 차단 여부를 미리 진단
+      // Apps Script 내부 iframe 환경에서 카메라 정책 차단 여부를 미리 진단
+      if (isGasEnvironment()) {
         const env = checkCameraEnvironment();
         if (env.policyBlocked) {
           showCameraDiag({

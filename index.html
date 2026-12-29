@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>AI 음식물 쓰레기 분석기</title>
+  <style>
+    :root {
+      --primary: #059669;
+      --primary-dark: #047857;
+      --primary-light: #ecfdf5;
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --text: #111827;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --warning: #b45309;
+      --warning-bg: #fffbeb;
+      --gray-badge: #4b5563;
+      --gray-bg: #f3f4f6;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #047857 0%, #10b981 100%);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 20px 20px 18px;
+      box-shadow: 0 8px 24px rgba(4, 120, 87, 0.22);
+      margin-bottom: 16px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header p {
+      font-size: 0.87rem;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    /* External API Bar (only visible outside Google Apps Script) */
+    .api-bar {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .api-bar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .api-bar-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .api-bar-body {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #e2e8e4;
+      padding: 5px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.93rem;
+      font-weight: 600;
+      color: #4b5563;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: #fff;
+      color: var(--primary-dark);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+      border: 1px solid rgba(229, 231, 235, 0.7);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Notice & Diagnostics */
+    .notice-box {
+      background: #eff6ff;
+      border: 1px solid #dbeafe;
+      color: #1e40af;
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .diag-box {
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 0.83rem;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .diag-box.warning {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+    }
+
+    .diag-box.error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+    }
+
+    .diag-title {
+      font-weight: 800;
+      font-size: 0.88rem;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .diag-list {
+      margin: 7px 0 6px 18px;
+    }
+
+    .diag-list li {
+      margin-bottom: 3px;
+    }
+
+    .diag-raw {
+      margin-top: 6px;
+      font-size: 0.75rem;
+      opacity: 0.85;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      word-break: break-all;
+    }
+
+    .diag-tip-box {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.7);
+      border: 1px dashed rgba(146, 64, 14, 0.35);
+      font-size: 0.8rem;
+      color: #451a03;
+    }
+
+    /* Camera Box */
+    .media-stage {
+      position: relative;
+      width: 100%;
+      height: 320px;
+      background: #111827;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      border: 2px solid transparent;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .media-stage.dragover {
+      border-color: var(--primary);
+      border-style: dashed;
+      background: #064e3b;
+    }
+
+    .media-stage video,
+    .media-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .media-stage img.contain-fit {
+      object-fit: contain;
+      background: #111827;
+    }
+
+    .media-placeholder {
+      text-align: center;
+      color: #d1d5db;
+      padding: 20px;
+    }
+
+    .media-placeholder svg {
+      width: 44px;
+      height: 44px;
+      margin-bottom: 8px;
+      opacity: 0.85;
+    }
+
+    .media-placeholder p {
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .media-placeholder small {
+      display: block;
+      margin-top: 5px;
+      font-size: 0.78rem;
+      color: #9ca3af;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Buttons */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background-color 0.2s ease, opacity 0.2s ease;
+      text-decoration: none;
+      text-align: center;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #1f2937;
+      border: 1px solid #e5e7eb;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #e5e7eb;
+    }
+
+    .btn-accent {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background: #d1fae5;
+    }
+
+    .btn-capture {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    .btn-capture:hover:not(:disabled) {
+      background: #dc2626;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+    }
+
+    .btn-danger-outline {
+      background: #fff;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-danger-outline.confirming {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    /* Inputs */
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 5px;
+    }
+
+    .form-control {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.2s;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+    }
+
+    /* Loading */
+    .loading-box {
+      text-align: center;
+      padding: 26px 16px;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid #d1fae5;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      margin: 0 auto 12px;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-food {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      border: 1px solid #a7f3d0;
+    }
+
+    .badge-general {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .badge-mixed {
+      background: var(--warning-bg);
+      color: var(--warning);
+      border: 1px solid #fde68a;
+    }
+
+    .badge-unknown {
+      background: var(--gray-bg);
+      color: var(--gray-badge);
+      border: 1px solid #d1d5db;
+    }
+
+    .badge-conf {
+      background: #f3f4f6;
+      color: #374151;
+      font-weight: 600;
+    }
+
+    /* Result Summary */
+    .result-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .result-food-name {
+      font-size: 1.28rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .weight-hero {
+      background: var(--primary-light);
+      border: 1px solid #a7f3d0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .weight-hero .label {
+      font-size: 0.85rem;
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
+    .weight-hero .value {
+      font-size: 1.7rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+    }
+
+    .weight-hero .range {
+      font-size: 0.82rem;
+      color: #065f46;
+      width: 100%;
+    }
+
+    .info-block {
+      background: #f9fafb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 0.87rem;
+      border: 1px solid #f3f4f6;
+    }
+
+    .info-block strong {
+      display: block;
+      font-size: 0.82rem;
+      color: #374151;
+      margin-bottom: 4px;
+    }
+
+    .tip-block {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+    }
+
+    .tip-block strong {
+      color: #78350f;
+    }
+
+    .items-list {
+      list-style: none;
+      margin-top: 6px;
+    }
+
+    .items-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px dashed #e5e7eb;
+      font-size: 0.86rem;
+      gap: 8px;
+    }
+
+    .items-list li:last-child {
+      border-bottom: none;
+    }
+
+    .adjust-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .stat-card .stat-label {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-card .stat-value {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+    }
+
+    .stat-card .stat-sub {
+      font-size: 0.72rem;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+
+    /* Bar Chart */
+    .bar-row {
+      margin-bottom: 10px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #047857);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* History List */
+    .history-item {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .history-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+
+    .history-weight {
+      font-weight: 800;
+      color: var(--primary-dark);
+      font-size: 0.98rem;
+      white-space: nowrap;
+    }
+
+    .history-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .history-memo {
+      font-size: 0.81rem;
+      color: #4b5563;
+      margin-top: 4px;
+    }
+
+    .history-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #f3f4f6;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      background: #111827;
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 9999;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: #b91c1c;
+    }
+
+    .toast.success {
+      background: #047857;
+    }
+
+    @media (max-width: 560px) {
+      .media-stage {
+        height: 260px;
+      }
+      .btn-grid {
+        grid-template-columns: 1fr;
+      }
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+      .adjust-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-top">
+        <div class="logo-badge" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </div>
+        <h1>AI 음식물 쓰레기 분석기</h1>
+      </div>
+      <p>카메라 촬영·사진 업로드로 음식물 종류(일반쓰레기 구분)와 예상 무게를 분석하고 시트에 기록합니다.</p>
+    </header>
+
+    <!-- External HTTPS Mode API Connection Panel (Hidden inside Apps Script) -->
+    <div id="externalApiBar" class="api-bar hidden">
+      <div class="api-bar-head" onclick="toggleExternalApiBody()">
+        <div class="api-bar-title">
+          <span>외부 실행 모드 (실시간 카메라 지원)</span>
+          <span id="apiStatusBadge" class="badge badge-unknown" style="font-size:0.72rem; padding:2px 8px;">미연결</span>
+        </div>
+        <span id="apiToggleLabel" style="font-size:0.8rem; color:#6b7280; font-weight:600;">설정 열기 ▾</span>
+      </div>
+      <div id="externalApiBody" class="api-bar-body">
+        <div class="form-group">
+          <label for="apiUrlInput">Google Apps Script 웹앱 URL (`.../exec`)</label>
+          <input type="url" id="apiUrlInput" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="form-group">
+          <label for="apiTokenInput">액세스 토큰 (스크립트 속성에 APP_ACCESS_TOKEN을 넣은 경우만 입력)</label>
+          <input type="password" id="apiTokenInput" class="form-control" placeholder="미설정 시 비워두세요" />
+        </div>
+        <div class="btn-row" style="margin-bottom:0;">
+          <button type="button" class="btn btn-primary" style="flex:1; width:auto;" onclick="saveAndTestExternalApi()">저장 및 연결 테스트</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="clearExternalApi()">초기화</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" id="tabBtnAnalyze" onclick="switchTab('analyze')">📷 카메라 분석</button>
+      <button type="button" class="tab-btn" id="tabBtnHistory" onclick="switchTab('history')">📊 기록 · 통계</button>
+    </nav>
+
+    <!-- TAB 1: Analyze -->
+    <section id="panelAnalyze" class="tab-panel active">
+      <div class="card">
+        <div class="notice-box">
+          <strong>무게 추정 정확도 팁:</strong> 카메라 기반 무게는 AI가 시각적 부피·밀도로 계산한 <strong>추정치</strong>입니다. 사진 옆에 숟가락·종이컵 같은 기준물을 두거나, 아래 힌트란에 용기 크기를 적으면 정확도가 높아집니다.
+        </div>
+
+        <!-- Camera Diagnostics Box (shown dynamically when blocked or failed) -->
+        <div id="cameraDiagBox" class="diag-box warning hidden">
+          <div class="diag-title">
+            <span id="cameraDiagTitle">카메라 안내</span>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:3px 8px; font-size:0.72rem;" onclick="hideCameraDiag()">닫기</button>
+          </div>
+          <div id="cameraDiagDesc"></div>
+          <ul id="cameraDiagList" class="diag-list"></ul>
+          <div id="gasExternalTip" class="diag-tip-box hidden">
+            <strong>실시간 웹캠 화면을 꼭 쓰고 싶다면?</strong><br />
+            이 <code>Index.html</code> 파일을 PC/외부 HTTPS(GitHub Pages, Netlify Drop, <code>http://localhost</code> 등)에서 단독으로 열고 상단의 <strong>Apps Script 웹앱 URL</strong>만 입력하면 Google Apps Script의 <code>iframe</code> 제한 없이 실시간 카메라가 바로 켜집니다.
+          </div>
+          <div id="cameraDiagRaw" class="diag-raw hidden"></div>
+        </div>
+
+        <!-- Camera / Preview Stage (Supports Drag & Drop) -->
+        <div class="media-stage" id="mediaStage">
+          <video id="cameraVideo" autoplay playsinline muted></video>
+          <img id="previewImage" alt="촬영된 음식물 쓰레기 미리보기" />
+          <div id="mediaPlaceholder" class="media-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <p>카메라를 켜거나 사진을 올려주세요</p>
+            <small>드래그 앤 드롭 또는 클립보드 붙여넣기(Ctrl+V)도 지원합니다</small>
+          </div>
+        </div>
+        <canvas id="captureCanvas" class="hidden"></canvas>
+
+        <!-- Camera & Upload Controls -->
+        <div class="btn-grid" id="idleControls">
+          <button type="button" class="btn btn-secondary" id="btnStartCamera" onclick="startCamera()">
+            🎥 실시간 카메라
+          </button>
+          <label class="btn btn-accent" for="cameraFileInput" style="margin:0;">
+            📸 기본 카메라 촬영
+          </label>
+          <label class="btn btn-secondary" for="galleryFileInput" style="margin:0;">
+            📁 파일 불러오기
+          </label>
+        </div>
+
+        <!-- Active Live Camera Controls -->
+        <div class="btn-row hidden" id="liveControls">
+          <button type="button" class="btn btn-capture" style="flex:1;" id="btnCapture" onclick="capturePhoto()">
+            ⭕ 현재 화면 촬영
+          </button>
+          <button type="button" class="btn btn-secondary" style="flex:0 0 auto; min-width:110px;" id="btnStopCamera" onclick="stopCamera()">
+            ⏹️ 끄기
+          </button>
+        </div>
+
+        <input type="file" id="cameraFileInput" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelect(event)" />
+        <input type="file" id="galleryFileInput" accept="image/*" class="hidden" onchange="handleFileSelect(event)" />
+
+        <!-- Optional Hint -->
+        <div class="form-group">
+          <label for="userHint">기준물 / 용기 힌트 (선택)</label>
+          <input
+            type="text"
+            id="userHint"
+            class="form-control"
+            placeholder="예: 종이컵 옆에 있음, 국그릇 절반 분량, 지름 20cm 접시"
+          />
+        </div>
+
+        <button type="button" class="btn btn-primary" id="btnAnalyze" disabled onclick="runAnalysis()">
+          ✨ AI 종류 · 무게 분석하기
+        </button>
+      </div>
+
+      <!-- Loading Card -->
+      <div id="loadingCard" class="card loading-box hidden">
+        <div class="spinner"></div>
+        <p style="font-weight:700; margin-bottom:4px;">AI가 음식물 쓰레기를 분석하고 있습니다...</p>
+        <p style="font-size:0.84rem; color:#6b7280;">종류 분류, 분리배출 기준, 예상 무게를 계산 중입니다.</p>
+      </div>
+
+      <!-- Result Card -->
+      <div id="resultCard" class="card hidden">
+        <div class="result-head">
+          <span id="resCategoryBadge" class="badge badge-food">음식물쓰레기</span>
+          <span id="resConfidenceBadge" class="badge badge-conf">신뢰도: 보통</span>
+        </div>
+
+        <div id="resFoodType" class="result-food-name">-</div>
+
+        <div class="weight-hero">
+          <span class="label">AI 시각 추정 무게</span>
+          <span class="value" id="resWeightValue">0 g</span>
+          <span class="range" id="resWeightRange">추정 범위: -</span>
+        </div>
+
+        <div class="info-block">
+          <strong>추정 근거</strong>
+          <div id="resBasis">-</div>
+        </div>
+
+        <div id="resItemsWrap" class="info-block hidden">
+          <strong>감지된 세부 항목</strong>
+          <ul id="resItemsList" class="items-list"></ul>
+        </div>
+
+        <div class="info-block tip-block">
+          <strong>분리배출 안내 (대한민국 기준)</strong>
+          <div id="resTip">-</div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid #e5e7eb; margin:14px 0;" />
+
+        <div class="adjust-grid">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="confirmedWeight">확정 무게 (g) · 수정 가능</label>
+            <input type="number" id="confirmedWeight" class="form-control" min="0" step="1" placeholder="예: 150" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="recordMemo">메모 (선택)</label>
+            <input type="text" id="recordMemo" class="form-control" placeholder="예: 저녁 식사 후, 물기 제거 완료" />
+          </div>
+        </div>
+
+        <div style="margin-top:14px; display:flex; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btnSaveRecord" style="flex:1;" onclick="saveCurrentRecord()">
+            💾 구글 시트에 기록 저장
+          </button>
+          <button type="button" class="btn btn-secondary" style="flex:0 0 auto; min-width:92px;" onclick="resetAnalyzeUI()">
+            🔄 초기화
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: History & Stats -->
+    <section id="panelHistory" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>누적 배출 통계</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="loadHistory()">↻ 새로고침</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">총 누적 무게</div>
+            <div class="stat-value" id="statTotalWeight">0 g</div>
+            <div class="stat-sub" id="statTotalCount">총 0건</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">오늘 배출량</div>
+            <div class="stat-value" id="statTodayWeight">0 g</div>
+            <div class="stat-sub">KST 기준</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">분류 현황</div>
+            <div class="stat-value" id="statFoodGeneral">0 / 0</div>
+            <div class="stat-sub">음식물 / 일반(건)</div>
+          </div>
+        </div>
+
+        <div id="topFoodsSection" class="hidden">
+          <div style="font-size:0.86rem; font-weight:700; color:#374151; margin-bottom:10px;">
+            주요 쓰레기 종류 TOP 5 (무게 기준)
+          </div>
+          <div id="topFoodsBars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>최근 측정 기록</span>
+          <span style="font-size:0.78rem; color:#6b7280; font-weight:500;">최신 50건 표시</span>
+        </div>
+
+        <div id="historyLoading" class="loading-box hidden">
+          <div class="spinner"></div>
+          <p style="font-size:0.88rem; color:#6b7280;">기록을 불러오는 중입니다...</p>
+        </div>
+
+        <div id="historyList"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const STORAGE_KEYS = {
+      API_URL: 'foodWasteGasApiUrl',
+      API_TOKEN: 'foodWasteGasApiToken'
+    };
+
+    const state = {
+      stream: null,
+      imageBase64: '',
+      imageMimeType: 'image/jpeg',
+      lastResult: null,
+      pendingDeleteId: null,
+      pendingDeleteTimer: null,
+      toastTimer: null,
+      apiBodyOpen: true
+    };
+
+    const MAX_IMAGE_DIM = 1024;
+    const JPEG_QUALITY = 0.82;
+
+    function isGasEnvironment() {
+      return typeof google !== 'undefined' && Boolean(google.script && google.script.run);
+    }
+
+    function safeStorageGet(key) {
+      try {
+        return localStorage.getItem(key) || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        if (value) {
+          localStorage.setItem(key, value);
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch (e) {
+        // Ignore storage errors inside restricted contexts
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatWeight(grams) {
+      const g = Math.max(0, Math.round(Number(grams) || 0));
+      if (g >= 1000) {
+        return (g / 1000).toFixed(2) + ' kg (' + g.toLocaleString('ko-KR') + ' g)';
+      }
+      return g.toLocaleString('ko-KR') + ' g';
+    }
+
+    function formatWeightShort(grams) {
+      const g = Math.max(0, Math.round(Number(grams) || 0));
+      if (g >= 1000) {
+        return (g / 1000).toFixed(2) + ' kg';
+      }
+      return g.toLocaleString('ko-KR') + ' g';
+    }
+
+    function showToast(message, type) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.className = 'toast show' + (type ? ' ' + type : '');
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(function () {
+        el.className = 'toast';
+      }, 3200);
+    }
+
+    /* ==================== Backend Adapter (GAS + External HTTPS) ==================== */
+    function callBackend(action, payload) {
+      return new Promise(function (resolve, reject) {
+        if (isGasEnvironment()) {
+          const runner = google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject);
+
+          if (action === 'analyze') {
+            runner.analyzeFoodWaste(payload.base64Image, payload.mimeType, payload.userHint);
+          } else if (action === 'save') {
+            runner.saveWasteRecord(payload);
+          } else if (action === 'history') {
+            runner.getHistoryAndStats();
+          } else if (action === 'delete') {
+            runner.deleteWasteRecord(payload.id);
+          } else {
+            reject(new Error('알 수 없는 요청입니다: ' + action));
+          }
+          return;
+        }
+
+        const apiUrl = safeStorageGet(STORAGE_KEYS.API_URL).trim();
+        if (!apiUrl) {
+          reject(new Error('상단 [외부 실행 모드] 설정에 Apps Script 웹앱 URL(.../exec)을 먼저 입력하고 저장해 주세요.'));
+          return;
+        }
+
+        fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: action,
+            token: safeStorageGet(STORAGE_KEYS.API_TOKEN).trim(),
+            payload: payload || {}
+          })
+        })
+          .then(function (resp) {
+            return resp.text();
+          })
+          .then(function (text) {
+            let json;
+            try {
+              json = JSON.parse(text);
+            } catch (e) {
+              throw new Error('서버 응답이 JSON 형식이 아닙니다. Apps Script 배포 시 [액세스 권한: 모든 사용자]로 새 배포했는지 확인해 주세요.');
+            }
+            if (!json.ok) {
+              throw new Error(json.error || '서버 처리 중 오류가 발생했습니다.');
+            }
+            resolve(json.data);
+          })
+          .catch(reject);
+      });
+    }
+
+    function setApiStatusBadge(text, cls) {
+      const badge = document.getElementById('apiStatusBadge');
+      badge.textContent = text;
+      badge.className = 'badge ' + cls;
+    }
+
+    function toggleExternalApiBody(forceOpen) {
+      state.apiBodyOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.apiBodyOpen;
+      document.getElementById('externalApiBody').classList.toggle('hidden', !state.apiBodyOpen);
+      document.getElementById('apiToggleLabel').textContent = state.apiBodyOpen ? '접기 ▴' : '설정 열기 ▾';
+    }
+
+    function saveAndTestExternalApi() {
+      const url = document.getElementById('apiUrlInput').value.trim();
+      const token = document.getElementById('apiTokenInput').value.trim();
+
+      if (!url || url.indexOf('https://script.google.com/') !== 0) {
+        showToast('올바른 Google Apps Script 웹앱 URL(https://script.google.com/.../exec)을 입력해 주세요.', 'error');
+        return;
+      }
+
+      safeStorageSet(STORAGE_KEYS.API_URL, url);
+      safeStorageSet(STORAGE_KEYS.API_TOKEN, token);
+      setApiStatusBadge('연결 확인 중...', 'badge-mixed');
+
+      callBackend('ping', {})
+        .then(function () {
+          setApiStatusBadge('연결됨', 'badge-food');
+          showToast('Apps Script 백엔드 연결에 성공했습니다!', 'success');
+          toggleExternalApiBody(false);
+        })
+        .catch(function (err) {
+          setApiStatusBadge('연결 실패', 'badge-general');
+          showToast(err && err.message ? err.message : '연결 테스트에 실패했습니다.', 'error');
+        });
+    }
+
+    function clearExternalApi() {
+      safeStorageSet(STORAGE_KEYS.API_URL, '');
+      safeStorageSet(STORAGE_KEYS.API_TOKEN, '');
+      document.getElementById('apiUrlInput').value = '';
+      document.getElementById('apiTokenInput').value = '';
+      setApiStatusBadge('미연결', 'badge-unknown');
+      showToast('저장된 연결 정보가 초기화되었습니다.', '');
+    }
+
+    /* ==================== Camera Policy & Diagnostics ==================== */
+    function checkCameraEnvironment() {
+      let inIframe = false;
+      try {
+        inIframe = window.self !== window.top;
+      } catch (e) {
+        inIframe = true;
+      }
+
+      let policyBlocked = false;
+      try {
+        const policy = document.permissionsPolicy || document.featurePolicy;
+        if (policy && typeof policy.allowsFeature === 'function') {
+          if (policy.allowsFeature('camera') === false) {
+            policyBlocked = true;
+          }
+        }
+      } catch (e) {
+        // Ignore unsupported Permissions Policy API
+      }
+
+      return {
+        inIframe: inIframe,
+        policyBlocked: policyBlocked,
+        isSecure: window.isSecureContext !== false,
+        hasMediaDevices: Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+      };
+    }
+
+    function showCameraDiag(opts) {
+      const box = document.getElementById('cameraDiagBox');
+      box.className = 'diag-box ' + (opts.level === 'error' ? 'error' : 'warning');
+
+      document.getElementById('cameraDiagTitle').textContent = opts.title || '카메라 안내';
+      document.getElementById('cameraDiagDesc').textContent = opts.description || '';
+
+      const listEl = document.getElementById('cameraDiagList');
+      listEl.innerHTML = '';
+      if (Array.isArray(opts.items) && opts.items.length > 0) {
+        opts.items.forEach(function (text) {
+          const li = document.createElement('li');
+          li.textContent = text;
+          listEl.appendChild(li);
+        });
+        listEl.classList.remove('hidden');
+      } else {
+        listEl.classList.add('hidden');
+      }
+
+      const extTip = document.getElementById('gasExternalTip');
+      extTip.classList.toggle('hidden', !opts.showExternalTip);
+
+      const rawEl = document.getElementById('cameraDiagRaw');
+      if (opts.rawError) {
+        rawEl.textContent = '진단 정보: ' + opts.rawError;
+        rawEl.classList.remove('hidden');
+      } else {
+        rawEl.classList.add('hidden');
+      }
+
+      box.classList.remove('hidden');
+    }
+
+    function hideCameraDiag() {
+      document.getElementById('cameraDiagBox').classList.add('hidden');
+    }
+
+    /* ==================== Tab Navigation ==================== */
+    function switchTab(tab) {
+      const isAnalyze = tab === 'analyze';
+      document.getElementById('tabBtnAnalyze').classList.toggle('active', isAnalyze);
+      document.getElementById('tabBtnHistory').classList.toggle('active', !isAnalyze);
+      document.getElementById('panelAnalyze').classList.toggle('active', isAnalyze);
+      document.getElementById('panelHistory').classList.toggle('active', !isAnalyze);
+
+      if (!isAnalyze) {
+        stopCamera();
+        loadHistory();
+      }
+    }
+
+    function getCategoryBadgeClass(category) {
+      if (category === '음식물쓰레기') return 'badge-food';
+      if (category === '일반쓰레기') return 'badge-general';
+      if (category === '혼합') return 'badge-mixed';
+      return 'badge-unknown';
+    }
+
+    /* ==================== Camera & Image Handling ==================== */
+    async function requestStreamWithFallback() {
+      const attempts = [
+        {
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 960 }
+          }
+        },
+        {
+          audio: false,
+          video: true
+        }
+      ];
+
+      let lastError = null;
+      for (let i = 0; i < attempts.length; i++) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(attempts[i]);
+        } catch (err) {
+          lastError = err;
+          const name = err && err.name ? err.name : '';
+          // 권한 차단/보안 오류는 제약 조건을 낮춰도 해결되지 않으므로 즉시 종료
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+            throw err;
+          }
+        }
+      }
+      throw lastError;
+    }
+
+    async function startCamera() {
+      const env = checkCameraEnvironment();
+
+      if (!env.isSecure) {
+        showCameraDiag({
+          level: 'error',
+          title: '보안 연결(HTTPS)이 필요합니다',
+          description: '브라우저는 보안상 HTTPS 주소 또는 localhost에서만 실시간 카메라를 허용합니다.',
+          items: [
+            '현재 주소를 https:// 환경(GitHub Pages, Netlify 등) 또는 http://localhost로 열어 주세요.',
+            '당장 테스트하려면 [기본 카메라 촬영] 또는 [파일 불러오기]를 이용해 주세요.'
+          ],
+          rawError: 'InsecureContext (' + location.protocol + ')'
+        });
+        return;
+      }
+
+      if (!env.hasMediaDevices) {
+        showCameraDiag({
+          level: 'error',
+          title: '이 브라우저에서는 실시간 카메라 API를 사용할 수 없습니다',
+          description: '사용 중인 환경이 getUserMedia를 지원하지 않거나 비활성화되어 있습니다.',
+          items: [
+            '모바일: [기본 카메라 촬영] 버튼으로 기본 카메라 앱을 실행하세요.',
+            'PC: [파일 불러오기], 드래그 앤 드롭, 또는 Ctrl+V 붙여넣기를 이용해 주세요.'
+          ],
+          showExternalTip: env.inIframe
+        });
+        return;
+      }
+
+      stopCamera();
+      hideCameraDiag();
+
+      try {
+        const stream = await requestStreamWithFallback();
+        state.stream = stream;
+
+        const video = document.getElementById('cameraVideo');
+        const preview = document.getElementById('previewImage');
+        const placeholder = document.getElementById('mediaPlaceholder');
+
+        video.srcObject = stream;
+        video.style.display = 'block';
+        preview.style.display = 'none';
+        placeholder.classList.add('hidden');
+
+        try {
+          await video.play();
+        } catch (playErr) {
+          console.warn('video.play warning:', playErr);
+        }
+
+        document.getElementById('idleControls').classList.add('hidden');
+        document.getElementById('liveControls').classList.remove('hidden');
+        showToast('카메라가 켜졌습니다. 음식물을 맞추고 촬영 버튼을 눌러 주세요.', 'success');
+      } catch (err) {
+        console.error('Camera start failed:', err);
+        const name = (err && err.name) || 'UnknownError';
+        const message = (err && err.message) || '';
+        const raw = name + (message ? ': ' + message : '');
+
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          if (env.policyBlocked || (isGasEnvironment() && env.inIframe)) {
+            showCameraDiag({
+              level: 'warning',
+              title: '구글 앱스 스크립트 iframe 정책으로 실시간 카메라가 차단됨',
+              description: '브라우저에서 카메라를 허용해도 Google Apps Script 웹앱의 내부 보안 iframe에는 카메라 위임(allow="camera") 설정이 없어 실시간 영상이 막힙니다.',
+              items: [
+                '모바일에서는 [기본 카메라 촬영] 버튼을 누르면 권한 차단 없이 휴대폰 카메라가 바로 실행됩니다.',
+                'PC에서는 [파일 불러오기], 사진 드래그 앤 드롭, 또는 클립보드 붙여넣기(Ctrl+V)를 사용하세요.'
+              ],
+              showExternalTip: true,
+              rawError: raw + (env.policyBlocked ? ' | permissionsPolicy.camera=false' : '')
+            });
+          } else {
+            showCameraDiag({
+              level: 'error',
+              title: '카메라 권한이 거부되었습니다',
+              description: '브라우저 또는 운영체제(Windows/macOS) 설정에서 카메라 접근이 꺼져 있습니다.',
+              items: [
+                '브라우저 주소창 왼쪽 설정 아이콘 → [카메라]를 [허용]으로 변경한 뒤 새로고침하세요.',
+                'Windows: 설정 → 개인 정보 및 보안 → 카메라 → 브라우저 앱 허용 확인',
+                'macOS: 시스템 설정 → 개인정보 보호 및 보안 → 카메라 → 브라우저 허용 확인'
+              ],
+              rawError: raw
+            });
+          }
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          showCameraDiag({
+            level: 'error',
+            title: '연결된 카메라(웹캠)를 찾을 수 없습니다',
+            description: '현재 기기에 사용 가능한 카메라 장치가 감지되지 않았습니다.',
+            items: [
+              '웹캠 USB 연결 상태 및 노트북 카메라 물리 스위치를 확인하세요.',
+              '사진 파일이 있다면 [파일 불러오기], 드래그 앤 드롭, 또는 Ctrl+V로 바로 분석할 수 있습니다.'
+            ],
+            rawError: raw
+          });
+        } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+          showCameraDiag({
+            level: 'error',
+            title: '카메라가 다른 프로그램에서 사용 중입니다',
+            description: '하드웨어 카메라 장치를 열 수 없습니다.',
+            items: [
+              'Zoom, Teams, Google Meet, 카메라 앱 등 다른 프로그램을 모두 종료한 뒤 다시 시도하세요.',
+              '해결되지 않으면 브라우저를 완전히 껐다 켜거나 [파일 불러오기]를 이용해 주세요.'
+            ],
+            rawError: raw
+          });
+        } else if (name === 'OverconstrainedError') {
+          showCameraDiag({
+            level: 'error',
+            title: '카메라 해상도/모드 설정이 지원되지 않습니다',
+            description: '현재 웹캠 드라이버와 요청한 비디오 설정이 맞지 않습니다.',
+            items: [
+              '[기본 카메라 촬영] 또는 [파일 불러오기]를 이용해 주세요.'
+            ],
+            rawError: raw
+          });
+        } else {
+          showCameraDiag({
+            level: 'error',
+            title: '카메라를 실행하지 못했습니다',
+            description: '예상치 못한 카메라 오류가 발생했습니다. 아래 대체 방법(촬영/업로드)을 이용해 주세요.',
+            items: [
+              '모바일: [기본 카메라 촬영] 버튼 사용',
+              'PC: [파일 불러오기], 드래그 앤 드롭, Ctrl+V 붙여넣기 사용'
+            ],
+            showExternalTip: isGasEnvironment(),
+            rawError: raw
+          });
+        }
+      }
+    }
+
+    function stopCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach(function (track) {
+          track.stop();
+        });
+        state.stream = null;
+      }
+
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = null;
+      video.style.display = 'none';
+
+      document.getElementById('idleControls').classList.remove('hidden');
+      document.getElementById('liveControls').classList.add('hidden');
+
+      if (!state.imageBase64) {
+        document.getElementById('mediaPlaceholder').classList.remove('hidden');
+      }
+    }
+
+    function resizeAndStoreImage(sourceEl, sourceWidth, sourceHeight, containFit) {
+      if (!sourceWidth || !sourceHeight) {
+        showToast('이미지 크기를 읽지 못했습니다. 다시 시도해 주세요.', 'error');
+        return;
+      }
+
+      let targetW = sourceWidth;
+      let targetH = sourceHeight;
+      if (targetW > MAX_IMAGE_DIM || targetH > MAX_IMAGE_DIM) {
+        if (targetW >= targetH) {
+          targetH = Math.round((targetH * MAX_IMAGE_DIM) / targetW);
+          targetW = MAX_IMAGE_DIM;
+        } else {
+          targetW = Math.round((targetW * MAX_IMAGE_DIM) / targetH);
+          targetH = MAX_IMAGE_DIM;
+        }
+      }
+
+      const canvas = document.getElementById('captureCanvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(sourceEl, 0, 0, targetW, targetH);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+      const commaIdx = dataUrl.indexOf(',');
+      state.imageBase64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+      state.imageMimeType = 'image/jpeg';
+
+      const preview = document.getElementById('previewImage');
+      preview.src = dataUrl;
+      preview.style.display = 'block';
+      preview.classList.toggle('contain-fit', Boolean(containFit));
+
+      document.getElementById('mediaPlaceholder').classList.add('hidden');
+      document.getElementById('btnAnalyze').disabled = false;
+    }
+
+    function capturePhoto() {
+      const video = document.getElementById('cameraVideo');
+      if (!state.stream || video.videoWidth === 0) {
+        showToast('카메라 영상이 아직 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.', 'error');
+        return;
+      }
+      resizeAndStoreImage(video, video.videoWidth, video.videoHeight, false);
+      stopCamera();
+      showToast('촬영되었습니다. [AI 종류 · 무게 분석하기]를 눌러 주세요.', 'success');
+    }
+
+    function loadImageFromFile(file, sourceLabel) {
+      if (!file || !file.type || file.type.indexOf('image/') !== 0) {
+        showToast('이미지 파일(JPG, PNG, WEBP 등)만 사용할 수 있습니다.', 'error');
+        return;
+      }
+
+      stopCamera();
+
+      const reader = new FileReader();
+      reader.onload = function (loadEvent) {
+        const img = new Image();
+        img.onload = function () {
+          resizeAndStoreImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height, true);
+          showToast((sourceLabel || '이미지') + '를 불러왔습니다. 분석 버튼을 눌러 주세요.', 'success');
+        };
+        img.onerror = function () {
+          showToast('이미지를 읽는 중 오류가 발생했습니다.', 'error');
+        };
+        img.src = loadEvent.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      loadImageFromFile(file, '사진');
+      event.target.value = '';
+    }
+
+    /* ==================== AI Analysis & Saving ==================== */
+    function runAnalysis() {
+      if (!state.imageBase64) {
+        showToast('먼저 음식물 쓰레기 사진을 촬영하거나 올려 주세요.', 'error');
+        return;
+      }
+
+      const hint = document.getElementById('userHint').value.trim();
+      const btn = document.getElementById('btnAnalyze');
+      const loadingCard = document.getElementById('loadingCard');
+      const resultCard = document.getElementById('resultCard');
+
+      btn.disabled = true;
+      loadingCard.classList.remove('hidden');
+      resultCard.classList.add('hidden');
+      loadingCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      callBackend('analyze', {
+        base64Image: state.imageBase64,
+        mimeType: state.imageMimeType,
+        userHint: hint
+      })
+        .then(function (res) {
+          loadingCard.classList.add('hidden');
+          btn.disabled = false;
+          renderAnalysisResult(res);
+          showToast('분석이 완료되었습니다!', 'success');
+        })
+        .catch(function (err) {
+          loadingCard.classList.add('hidden');
+          btn.disabled = false;
+          const msg = err && err.message ? err.message : '분석 중 알 수 없는 오류가 발생했습니다.';
+          showToast(msg, 'error');
+        });
+    }
+
+    function renderAnalysisResult(res) {
+      state.lastResult = res;
+
+      const catBadge = document.getElementById('resCategoryBadge');
+      catBadge.textContent = res.category || '판별불가';
+      catBadge.className = 'badge ' + getCategoryBadgeClass(res.category);
+
+      document.getElementById('resConfidenceBadge').textContent = '신뢰도: ' + (res.confidence || '보통');
+      document.getElementById('resFoodType').textContent = res.foodType || '판별 불가';
+      document.getElementById('resWeightValue').textContent = formatWeightShort(res.estimatedWeightGrams);
+      document.getElementById('resWeightRange').textContent = '추정 범위: ' + (res.weightRange || '-');
+      document.getElementById('resBasis').textContent = res.estimationBasis || '-';
+      document.getElementById('resTip').textContent = res.disposalTip || '-';
+      document.getElementById('confirmedWeight').value = Math.max(0, Math.round(Number(res.estimatedWeightGrams) || 0));
+      document.getElementById('recordMemo').value = '';
+
+      const itemsWrap = document.getElementById('resItemsWrap');
+      const itemsList = document.getElementById('resItemsList');
+      itemsList.innerHTML = '';
+
+      if (Array.isArray(res.items) && res.items.length > 0) {
+        res.items.forEach(function (item) {
+          const li = document.createElement('li');
+          const badgeCls = getCategoryBadgeClass(item.category);
+          li.innerHTML =
+            '<span>' + escapeHtml(item.name) + ' <span class="badge ' + badgeCls + '" style="margin-left:4px; font-size:0.7rem; padding:2px 7px;">' + escapeHtml(item.category) + '</span></span>' +
+            '<strong>' + formatWeightShort(item.estimatedWeightGrams) + '</strong>';
+          itemsList.appendChild(li);
+        });
+        itemsWrap.classList.remove('hidden');
+      } else {
+        itemsWrap.classList.add('hidden');
+      }
+
+      const saveBtn = document.getElementById('btnSaveRecord');
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 구글 시트에 기록 저장';
+
+      const resultCard = document.getElementById('resultCard');
+      resultCard.classList.remove('hidden');
+      resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function saveCurrentRecord() {
+      if (!state.lastResult) {
+        showToast('저장할 분석 결과가 없습니다.', 'error');
+        return;
+      }
+
+      const rawConfirmed = document.getElementById('confirmedWeight').value;
+      const confirmedWeight = Math.round(Number(rawConfirmed));
+      if (rawConfirmed === '' || isNaN(confirmedWeight) || confirmedWeight < 0) {
+        showToast('확정 무게는 0 이상의 숫자로 입력해 주세요.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveRecord');
+      btn.disabled = true;
+      btn.textContent = '저장 중...';
+
+      const payload = {
+        foodType: state.lastResult.foodType,
+        category: state.lastResult.category,
+        estimatedWeightGrams: state.lastResult.estimatedWeightGrams,
+        confirmedWeightGrams: confirmedWeight,
+        confidence: state.lastResult.confidence,
+        disposalTip: state.lastResult.disposalTip,
+        items: state.lastResult.items || [],
+        memo: document.getElementById('recordMemo').value.trim()
+      };
+
+      callBackend('save', payload)
+        .then(function () {
+          btn.textContent = '✅ 저장 완료';
+          showToast('구글 시트에 기록되었습니다! (' + formatWeightShort(confirmedWeight) + ')', 'success');
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = '💾 구글 시트에 기록 저장';
+          showToast(err && err.message ? err.message : '저장에 실패했습니다.', 'error');
+        });
+    }
+
+    function resetAnalyzeUI() {
+      stopCamera();
+      state.imageBase64 = '';
+      state.lastResult = null;
+
+      const preview = document.getElementById('previewImage');
+      preview.src = '';
+      preview.style.display = 'none';
+
+      document.getElementById('mediaPlaceholder').classList.remove('hidden');
+      document.getElementById('btnAnalyze').disabled = true;
+      document.getElementById('userHint').value = '';
+      document.getElementById('resultCard').classList.add('hidden');
+      document.getElementById('loadingCard').classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* ==================== History & Stats ==================== */
+    function loadHistory() {
+      const loading = document.getElementById('historyLoading');
+      const list = document.getElementById('historyList');
+      loading.classList.remove('hidden');
+      list.innerHTML = '';
+
+      callBackend('history', {})
+        .then(function (data) {
+          loading.classList.add('hidden');
+          renderHistory(data);
+        })
+        .catch(function (err) {
+          loading.classList.add('hidden');
+          list.innerHTML = '<div class="empty-state">기록을 불러오지 못했습니다.<br>' + escapeHtml(err && err.message ? err.message : '') + '</div>';
+        });
+    }
+
+    function renderHistory(data) {
+      const stats = (data && data.stats) || {};
+      const records = (data && data.records) || [];
+
+      document.getElementById('statTotalWeight').textContent = formatWeightShort(stats.totalWeightGrams || 0);
+      document.getElementById('statTotalCount').textContent = '총 ' + (stats.totalCount || 0) + '건';
+      document.getElementById('statTodayWeight').textContent = formatWeightShort(stats.todayWeightGrams || 0);
+      document.getElementById('statFoodGeneral').textContent = (stats.foodWasteCount || 0) + ' / ' + (stats.generalWasteCount || 0);
+
+      const topSection = document.getElementById('topFoodsSection');
+      const barsEl = document.getElementById('topFoodsBars');
+      barsEl.innerHTML = '';
+
+      if (Array.isArray(stats.topFoods) && stats.topFoods.length > 0) {
+        const maxWeight = Math.max(1, stats.topFoods[0].weightGrams);
+        stats.topFoods.forEach(function (item) {
+          const pct = Math.max(4, Math.round((item.weightGrams / maxWeight) * 100));
+          const row = document.createElement('div');
+          row.className = 'bar-row';
+          row.innerHTML =
+            '<div class="bar-meta"><span>' + escapeHtml(item.name) + '</span><strong>' + formatWeightShort(item.weightGrams) + '</strong></div>' +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>';
+          barsEl.appendChild(row);
+        });
+        topSection.classList.remove('hidden');
+      } else {
+        topSection.classList.add('hidden');
+      }
+
+      const list = document.getElementById('historyList');
+      list.innerHTML = '';
+      if (records.length === 0) {
+        list.innerHTML = '<div class="empty-state">아직 저장된 기록이 없습니다.<br>사진을 촬영하거나 업로드해 분석 결과를 저장해 보세요.</div>';
+        return;
+      }
+
+      records.forEach(function (rec) {
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        const badgeCls = getCategoryBadgeClass(rec.category);
+        const weightDiffNote = rec.confirmedWeightGrams !== rec.estimatedWeightGrams
+          ? ' (AI 추정 ' + formatWeightShort(rec.estimatedWeightGrams) + ')'
+          : '';
+
+        item.innerHTML =
+          '<div class="history-top">' +
+            '<div>' +
+              '<div class="history-title">' + escapeHtml(rec.foodType) + '</div>' +
+              '<div class="history-meta">' +
+                '<span class="badge ' + badgeCls + '" style="font-size:0.72rem; padding:2px 8px;">' + escapeHtml(rec.category) + '</span>' +
+                '<span>신뢰도 ' + escapeHtml(rec.confidence) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="history-weight">' + formatWeight(rec.confirmedWeightGrams) + '</div>' +
+          '</div>' +
+          (rec.itemsSummary ? '<div class="history-memo">세부: ' + escapeHtml(rec.itemsSummary) + '</div>' : '') +
+          (rec.memo ? '<div class="history-memo">메모: ' + escapeHtml(rec.memo) + '</div>' : '') +
+          '<div class="history-footer">' +
+            '<span>' + escapeHtml(rec.measuredAt) + escapeHtml(weightDiffNote) + '</span>' +
+            '<button type="button" class="btn btn-sm btn-danger-outline" data-id="' + escapeHtml(rec.id) + '" onclick="handleDeleteClick(this)">삭제</button>' +
+          '</div>';
+        list.appendChild(item);
+      });
+    }
+
+    function handleDeleteClick(btn) {
+      const id = btn.getAttribute('data-id');
+      if (!id) return;
+
+      if (state.pendingDeleteId !== id) {
+        document.querySelectorAll('.btn-danger-outline.confirming').forEach(function (el) {
+          el.classList.remove('confirming');
+          el.textContent = '삭제';
+        });
+        state.pendingDeleteId = id;
+        btn.classList.add('confirming');
+        btn.textContent = '정말 삭제?';
+        clearTimeout(state.pendingDeleteTimer);
+        state.pendingDeleteTimer = setTimeout(function () {
+          state.pendingDeleteId = null;
+          btn.classList.remove('confirming');
+          btn.textContent = '삭제';
+        }, 3500);
+        return;
+      }
+
+      clearTimeout(state.pendingDeleteTimer);
+      state.pendingDeleteId = null;
+      btn.disabled = true;
+      btn.textContent = '삭제 중...';
+
+      callBackend('delete', { id: id })
+        .then(function () {
+          showToast('기록이 삭제되었습니다.', 'success');
+          loadHistory();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.classList.remove('confirming');
+          btn.textContent = '삭제';
+          showToast(err && err.message ? err.message : '삭제에 실패했습니다.', 'error');
+        });
+    }
+
+    /* ==================== Drag & Drop + Clipboard Paste ==================== */
+    function setupDragAndPaste() {
+      const stage = document.getElementById('mediaStage');
+
+      ['dragenter', 'dragover'].forEach(function (evtName) {
+        stage.addEventListener(evtName, function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          stage.classList.add('dragover');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(function (evtName) {
+        stage.addEventListener(evtName, function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          stage.classList.remove('dragover');
+        });
+      });
+
+      stage.addEventListener('drop', function (e) {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length > 0) {
+          loadImageFromFile(files[0], '드롭한 사진');
+        }
+      });
+
+      document.addEventListener('paste', function (e) {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.indexOf('image/') === 0) {
+            const file = items[i].getAsFile();
+            if (file) {
+              e.preventDefault();
+              loadImageFromFile(file, '붙여넣은 이미지');
+              break;
+            }
+          }
+        }
+      });
+    }
+
+    /* ==================== Init ==================== */
+    document.addEventListener('DOMContentLoaded', function () {
+      setupDragAndPaste();
+
+      if (!isGasEnvironment()) {
+        // 외부 HTTPS 단독 실행 모드: API 설정 패널 표시
+        document.getElementById('externalApiBar').classList.remove('hidden');
+        const savedUrl = safeStorageGet(STORAGE_KEYS.API_URL);
+        const savedToken = safeStorageGet(STORAGE_KEYS.API_TOKEN);
+        document.getElementById('apiUrlInput').value = savedUrl;
+        document.getElementById('apiTokenInput').value = savedToken;
+
+        if (savedUrl) {
+          setApiStatusBadge('저장됨', 'badge-food');
+          toggleExternalApiBody(false);
+        } else {
+          toggleExternalApiBody(true);
+        }
+      } else {
+        // Apps Script 내부 iframe 환경에서 카메라 정책 차단 여부를 미리 진단
+        const env = checkCameraEnvironment();
+        if (env.policyBlocked) {
+          showCameraDiag({
+            level: 'warning',
+            title: '구글 앱스 스크립트 환경 안내 (실시간 카메라 제한)',
+            description: '현재 Google Apps Script 보안 iframe 정책으로 실시간 영상 스트림이 차단되어 있습니다.',
+            items: [
+              '모바일: [기본 카메라 촬영] 버튼으로 기본 카메라 앱을 바로 실행하세요.',
+              'PC: [파일 불러오기], 사진 드래그 앤 드롭, 또는 Ctrl+V 붙여넣기를 사용하세요.'
+            ],
+            showExternalTip: true,
+            rawError: 'permissionsPolicy.camera=false'
+          });
+        }
+      }
+    });
+
+    window.addEventListener('beforeunload', stopCamera);
+  </script>
+</body>
+</html>
